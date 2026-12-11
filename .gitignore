@@ -6,3 +6,5 @@ __pycache__/
 target/
 .venv/
 OSS_IDEAS.md
+worker/
+RADAR_URL

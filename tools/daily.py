@@ -1,6 +1,7 @@
 """Deterministic part of the daily research routine. The LLM only writes the content.
 
   python tools/daily.py trending [--days 30]   repos that gained the most stars, recent ones first
+  python tools/daily.py pull                   fetch this morning's scan from the Cloudflare Worker
   python tools/daily.py issues                 open, reproducible issues in target repos (unseen only)
   python tools/daily.py next                   create the folder for the next backlog item, print its path
   python tools/daily.py check <dir>            tests + README contract + leak_check; exit 1 on failure
@@ -84,11 +85,33 @@ def pick_issues(issues, seen, words=ISSUE_WORDS, limit=3):
     return keep[:limit]
 
 
+RADAR_URL_FILE = ROOT / "RADAR_URL"  # gitignored: the Worker's URL, kept out of the public repo
+
+
+def pull():
+    """Fetch the scan the Cloudflare Worker ran this morning (works even if the PC was off at 06:00)."""
+    import urllib.request
+    if not RADAR_URL_FILE.exists():
+        sys.exit("RADAR_URL file missing: put the Worker URL in it")
+    url = RADAR_URL_FILE.read_text(encoding="utf-8").strip().rstrip("/") + "/latest"
+    with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "daily.py"}), timeout=30) as r:
+        data = json.load(r)
+    DRAFTS.mkdir(exist_ok=True)
+    (DRAFTS / f"radar-{TODAY}.json").write_text(json.dumps(data, indent=1, ensure_ascii=False), encoding="utf-8")
+    print(json.dumps({"date": data.get("date"), "trending": len(data.get("trending", [])),
+                      "issues": len(data.get("issues", [])), "errors": data.get("errors", [])}, ensure_ascii=False))
+    return data
+
+
 def issues():
     DRAFTS.mkdir(exist_ok=True)
     seen = set(json.loads(SEEN.read_text(encoding="utf-8"))) if SEEN.exists() else set()
     found = []
-    for repo in TARGET_REPOS:
+    radar = DRAFTS / f"radar-{TODAY}.json"
+    radar_issues = json.loads(radar.read_text(encoding="utf-8")).get("issues", []) if radar.exists() else []
+    if radar_issues:  # the Worker already did the GitHub calls this morning
+        found = [i for i in radar_issues if i["url"] not in seen][:10]
+    for repo in ([] if radar_issues else TARGET_REPOS):
         data = gh_json(f"repos/{repo}/issues?state=open&sort=created&direction=desc&per_page=50")
         for i in pick_issues(data, seen, limit=2):
             found.append({"repo": repo, "number": i["number"], "title": i["title"], "url": i["html_url"],
@@ -269,6 +292,8 @@ if __name__ == "__main__":
     cmd = args[0]
     if cmd == "trending":
         trending(int(args[2]) if len(args) > 2 and args[1] == "--days" else 30)
+    elif cmd == "pull":
+        pull()
     elif cmd == "issues":
         issues()
     elif cmd == "next":
