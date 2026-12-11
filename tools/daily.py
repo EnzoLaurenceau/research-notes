@@ -24,6 +24,9 @@ DRAFTS = ROOT / "drafts"
 SEEN = DRAFTS / "seen_issues.json"
 TODAY = dt.date.today().isoformat()
 REMOTE_REPO = "EnzoLaurenceau/research-notes"
+GIT_NAME = "Enzo Laurenceau"
+NOREPLY_DOMAIN = "@users.noreply.github.com"
+GIT_EMAIL = "58723691+EnzoLaurenceau" + NOREPLY_DOMAIN
 TRANSPARENCY = "Written with AI coding agents; experiments run and checked by Enzo Laurenceau."
 README_SECTIONS = ("## Problem", "## Method", "## Results", "## Reproduce", "## Limits")
 TARGET_REPOS = ["ggml-org/llama.cpp", "gfx-rs/wgpu", "huggingface/candle", "ggml-org/ggml",
@@ -175,7 +178,11 @@ def finalize(folder):
         if not weekly:
             tick(folder)
         # ponytail: AUTO_PUSH lives in research-public and governs both daily notes and weekly tools
-        if (ROOT / "AUTO_PUSH").exists():
+        emails = set(run(["git", "log", "--format=%ae%n%ce"], cwd=root).stdout.split())
+        bad = sorted(e for e in emails if not e.endswith(NOREPLY_DOMAIN))
+        if bad:  # commit metadata escapes leak_check, so check it here
+            pushed = f"no (personal e-mail in commits: {bad}; set user.email to the GitHub noreply address)"
+        elif (ROOT / "AUTO_PUSH").exists():
             remote = f"EnzoLaurenceau/{folder.name}" if weekly else REMOTE_REPO
             if run(["git", "remote", "get-url", "origin"], cwd=root).returncode:
                 r = run(["gh", "repo", "create", remote, "--public", "--source", ".", "--push"], cwd=root)
@@ -237,6 +244,8 @@ def weekly_next():
     (repo / ".gitignore").write_text("target/\n__pycache__/\n.venv/\nnode_modules/\n.env\n", encoding="utf-8")
     if not (repo / ".git").exists():
         run(["git", "init", "-q", "-b", "main"], cwd=repo, check=True)
+    run(["git", "config", "user.name", GIT_NAME], cwd=repo, check=True)
+    run(["git", "config", "user.email", GIT_EMAIL], cwd=repo, check=True)
     IDEAS.write_text(text.replace(m.group(0), m.group(0).replace("- [ ]", f"- [x] ({TODAY})", 1), 1), encoding="utf-8")
     print(json.dumps({"repo": str(repo), "slug": slug, "pitch": pitch}, ensure_ascii=False))
 
