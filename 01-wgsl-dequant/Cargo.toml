@@ -1,0 +1,15 @@
+[package]
+name = "wgsl-dequant"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Q4_0 / Q8_0 dequantization in WGSL, checked against a NumPy reference"
+
+[dependencies]
+wgpu = { version = "29", features = ["vulkan"] }
+pollster = "0.4"
+bytemuck = "1"
+half = "2"
+
+[profile.release]
+opt-level = 3
