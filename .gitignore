@@ -5,3 +5,4 @@ AUTO_PUSH
 __pycache__/
 target/
 .venv/
+OSS_IDEAS.md
