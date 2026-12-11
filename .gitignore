@@ -1,0 +1,7 @@
+BACKLOG.md
+drafts/
+reports/
+AUTO_PUSH
+__pycache__/
+target/
+.venv/
